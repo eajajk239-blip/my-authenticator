@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ভল্ট · Authenticator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0F1526;
+    --panel:#1A2340;
+    --panel-2:#212C4E;
+    --brass:#C9A227;
+    --brass-dim:#8A7124;
+    --parchment:#EDE7D9;
+    --parchment-dim:#B7B2A3;
+    --teal:#4E8598;
+    --alert:#C1443C;
+    --hairline:rgba(237,231,217,0.10);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 50% -10%, rgba(201,162,39,0.09), transparent 60%),
+      var(--ink);
+    color:var(--parchment);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:64px 20px 40px;
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.001ms !important; transition-duration:0.001ms !important;}
+  }
+
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    letter-spacing:0.22em;
+    color:var(--brass);
+    text-transform:uppercase;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:18px;
+  }
+  .eyebrow::before{
+    content:"";
+    width:22px;height:1px;
+    background:var(--brass-dim);
+  }
+
+  h1{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:clamp(34px, 6vw, 52px);
+    line-height:1.05;
+    margin:0 0 14px;
+    text-align:center;
+    letter-spacing:-0.01em;
+  }
+  h1 em{
+    font-style:normal;
+    color:var(--brass);
+  }
+
+  .sub{
+    max-width:480px;
+    text-align:center;
+    color:var(--parchment-dim);
+    font-size:15px;
+    line-height:1.6;
+    margin-bottom:48px;
+  }
+
+  .wrap{
+    width:100%;
+    max-width:560px;
+  }
+
+  /* --- Add account panel --- */
+  .add-panel{
+    background:var(--panel);
+    border:1px solid var(--hairline);
+    border-radius:14px;
+    padding:22px;
+    margin-bottom:28px;
+  }
+  .add-panel .label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--parchment-dim);
+    margin-bottom:14px;
+    display:block;
+  }
+  .field-row{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+  input[type=text]{
+    background:var(--ink);
+    border:1px solid var(--hairline);
+    border-radius:8px;
+    color:var(--parchment);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:14px;
+    padding:12px 14px;
+    outline:none;
+    transition:border-color 0.15s ease;
+  }
+  input[type=text]::placeholder{color:#5B6588;}
+  input[type=text]:focus{border-color:var(--brass);}
+  #labelInput{flex:1 1 140px; min-width:120px;}
+  #secretInput{flex:2 1 220px; min-width:180px;}
+
+  button{
+    font-family:'Inter', sans-serif;
+    font-weight:600;
+    font-size:14px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+    transition:transform 0.12s ease, background 0.15s ease;
+  }
+  button:active{transform:scale(0.97);}
+  button:focus-visible, input:focus-visible{
+    outline:2px solid var(--brass);
+    outline-offset:2px;
+  }
+
+  .add-btn{
+    background:var(--brass);
+    color:var(--ink);
+    padding:12px 20px;
+    white-space:nowrap;
+  }
+  .add-btn:hover{background:#D9B23A;}
+
+  .error-msg{
+    color:var(--alert);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    margin-top:12px;
+    display:none;
+  }
+
+  /* --- Account cards --- */
+  #accounts{
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+  }
+
+  .card{
+    background:linear-gradient(180deg, var(--panel-2), var(--panel));
+    border:1px solid var(--hairline);
+    border-radius:14px;
+    padding:20px 22px;
+    display:flex;
+    align-items:center;
+    gap:20px;
+    animation:rise 0.35s ease both;
+  }
+  @keyframes rise{
+    from{opacity:0; transform:translateY(6px);}
+    to{opacity:1; transform:translateY(0);}
+  }
+
+  .dial{
+    position:relative;
+    width:64px;
+    height:64px;
+    flex-shrink:0;
+  }
+  .dial svg{transform:rotate(-90deg);}
+  .dial-track{stroke:var(--hairline); fill:none; stroke-width:3;}
+  .dial-progress{
+    stroke:var(--brass);
+    fill:none;
+    stroke-width:3;
+    stroke-linecap:round;
+    transition:stroke-dashoffset 1s linear, stroke 0.3s ease;
+  }
+  .dial-num{
+    position:absolute; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:15px;
+    color:var(--parchment-dim);
+  }
+
+  .card-main{flex:1; min-width:0;}
+  .card-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--teal);
+    margin-bottom:6px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .code{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:30px;
+    font-weight:500;
+    letter-spacing:0.06em;
+    color:var(--parchment);
+    font-variant-numeric:tabular-nums;
+  }
+
+  .card-actions{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    align-items:flex-end;
+  }
+  .copy-btn{
+    background:transparent;
+    border:1px solid var(--hairline);
+    color:var(--parchment-dim);
+    padding:8px 14px;
+    font-size:12.5px;
+  }
+  .copy-btn:hover{border-color:var(--brass); color:var(--brass);}
+  .copy-btn.copied{border-color:var(--brass); color:var(--brass);}
+  .remove-btn{
+    background:transparent;
+    border:none;
+    color:#5B6588;
+    font-size:12px;
+    padding:2px 4px;
+  }
+  .remove-btn:hover{color:var(--alert);}
+
+  .empty{
+    text-align:center;
+    padding:36px 20px;
+    color:var(--parchment-dim);
+    font-size:13.5px;
+    border:1px dashed var(--hairline);
+    border-radius:14px;
+  }
+
+  .footnote{
+    max-width:520px;
+    margin-top:44px;
+    text-align:center;
+    font-size:12.5px;
+    line-height:1.7;
+    color:#5B6588;
+  }
+  .footnote b{color:var(--parchment-dim); font-weight:600;}
+</style>
+</head>
+<body>
+
+  <div class="eyebrow">সেশন ভল্ট · সার্ভারবিহীন</div>
+  <h1>আপনার ২FA কোড,<br><em>এই ব্রাউজারেই</em></h1>
+  <p class="sub">Secret key দিন, বর্তমান ৬-ডিজিট কোড দেখুন। কোনো তথ্য সার্ভারে পাঠানো হয় না — সব হিসাব আপনার ব্রাউজারের ভেতরেই হয়, ট্যাব বন্ধ করলে সব মুছে যায়।</p>
+
+  <div class="wrap">
+    <div class="add-panel">
+      <label class="label" for="secretInput">নতুন সিক্রেট যোগ করুন</label>
+      <div class="field-row">
+        <input type="text" id="labelInput" placeholder="নাম (যেমন: Gmail)" />
+        <input type="text" id="secretInput" placeholder="Secret key, যেমন JBSWY3DPEHPK3PXP" />
+        <button class="add-btn" id="addBtn">যোগ করুন</button>
+      </div>
+      <div class="error-msg" id="errorMsg"></div>
+    </div>
+
+    <div id="accounts"></div>
+    <div class="empty" id="emptyState">এখনো কোনো একাউন্ট যোগ করা হয়নি — উপরে একটি secret key দিন।</div>
+  </div>
+
+  <p class="footnote">
+    <b>শুধু নিজের secret key ব্যবহার করুন।</b> অন্য কারো অনুমতি ছাড়া তার 2FA/OTP সংগ্রহ করা বেআইনি ও অনৈতিক।
+    কোড প্রতি ৩০ সেকেন্ডে পরিবর্তিত হয়। পেজ রিলোড বা বন্ধ করলে সব সিক্রেট স্থায়ীভাবে মুছে যায় — কোথাও সংরক্ষিত থাকে না।
+  </p>
+
+<script>
+// ---------- Base32 decode ----------
+function base32Decode(input) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const clean = input.replace(/[\s-]/g, "").toUpperCase().replace(/=+$/, "");
+  let bits = "";
+  for (const c of clean) {
+    const idx = alphabet.indexOf(c);
+    if (idx === -1) throw new Error("invalid base32 character");
+    bits += idx.toString(2).padStart(5, "0");
+  }
+  const bytes = [];
+  for (let i = 0; i + 8 <= bits.length; i += 8) {
+    bytes.push(parseInt(bits.slice(i, i + 8), 2));
+  }
+  return new Uint8Array(bytes);
+}
+
+function isValidSecretFormat(input) {
+  const clean = input.replace(/[\s-]/g, "").toUpperCase().replace(/=+$/, "");
+  return clean.length > 0 && /^[A-Z2-7]+$/.test(clean);
+}
+
+// ---------- TOTP via WebCrypto (HMAC-SHA1) ----------
+async function totpNow(secret, step = 30, digits = 6) {
+  const keyBytes = base32Decode(secret);
+  const counter = Math.floor(Date.now() / 1000 / step);
+
+  const counterBuf = new ArrayBuffer(8);
+  const view = new DataView(counterBuf);
+  // 64-bit big-endian counter (split into two 32-bit halves)
+  view.setUint32(0, Math.floor(counter / 2 ** 32));
+  view.setUint32(4, counter >>> 0);
+
+  const cryptoKey = await crypto.subtle.importKey(
+    "raw", keyBytes, { name: "HMAC", hash: "SHA-1" }, false, ["sign"]
+  );
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", cryptoKey, counterBuf));
+
+  const offset = sig[sig.length - 1] & 0x0f;
+  const binCode =
+    ((sig[offset] & 0x7f) << 24) |
+    ((sig[offset + 1] & 0xff) << 16) |
+    ((sig[offset + 2] & 0xff) << 8) |
+    (sig[offset + 3] & 0xff);
+
+  const code = (binCode % 10 ** digits).toString().padStart(digits, "0");
+  const secondsIntoStep = Math.floor(Date.now() / 1000) % step;
+  const remaining = step - secondsIntoStep;
+  return { code, remaining, step };
+}
+
+// ---------- App state (in-memory only) ----------
+let accounts = []; // { id, label, secret }
+let idCounter = 0;
+
+const accountsEl = document.getElementById("accounts");
+const emptyState = document.getElementById("emptyState");
+const labelInput = document.getElementById("labelInput");
+const secretInput = document.getElementById("secretInput");
+const addBtn = document.getElementById("addBtn");
+const errorMsg = document.getElementById("errorMsg");
+
+function showError(msg) {
+  errorMsg.textContent = msg;
+  errorMsg.style.display = "block";
+}
+function clearError() {
+  errorMsg.style.display = "none";
+}
+
+function addAccount() {
+  clearError();
+  const label = labelInput.value.trim() || "একাউন্ট";
+  const secretRaw = secretInput.value.trim();
+
+  if (!isValidSecretFormat(secretRaw)) {
+    showError("এটি বৈধ Base32 secret মনে হচ্ছে না (শুধু A-Z ও 2-7 অক্ষর হওয়া উচিত)।");
+    return;
+  }
+
+  const id = ++idCounter;
+  accounts.push({ id, label, secret: secretRaw.replace(/[\s-]/g, "").toUpperCase() });
+  labelInput.value = "";
+  secretInput.value = "";
+  renderAccounts();
+}
+
+function removeAccount(id) {
+  accounts = accounts.filter(a => a.id !== id);
+  renderAccounts();
+}
+
+function renderAccounts() {
+  emptyState.style.display = accounts.length ? "none" : "block";
+  accountsEl.innerHTML = accounts.map(a => `
+    <div class="card" data-id="${a.id}">
+      <div class="dial">
+        <svg width="64" height="64" viewBox="0 0 64 64">
+          <circle class="dial-track" cx="32" cy="32" r="27"></circle>
+          <circle class="dial-progress" cx="32" cy="32" r="27"
+            stroke-dasharray="169.6" stroke-dashoffset="0"></circle>
+        </svg>
+        <div class="dial-num">--</div>
+      </div>
+      <div class="card-main">
+        <div class="card-label">${escapeHtml(a.label)}</div>
+        <div class="code">------</div>
+      </div>
+      <div class="card-actions">
+        <button class="copy-btn" data-copy="${a.id}">কপি</button>
+        <button class="remove-btn" data-remove="${a.id}">মুছে ফেলুন</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function copyToClipboard(text) {
+  // Try the modern async Clipboard API first (needs https/localhost + focus).
+  if (navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(text).then(() => true).catch(() => legacyCopy(text));
+  }
+  return Promise.resolve(legacyCopy(text));
+}
+
+function legacyCopy(text) {
+  // Fallback for file:// pages or older browsers: hidden textarea + execCommand.
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  ta.style.left = "-9999px";
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch (err) {
+    ok = false;
+  }
+  document.body.removeChild(ta);
+  return ok;
+}
+
+accountsEl.addEventListener("click", (e) => {
+  const copyId = e.target.getAttribute("data-copy");
+  const removeId = e.target.getAttribute("data-remove");
+  if (copyId) {
+    const codeEl = e.target.closest(".card").querySelector(".code");
+    const code = codeEl.textContent.replace(/\s/g, "");
+    const btn = e.target;
+    copyToClipboard(code).then((ok) => {
+      if (ok) {
+        btn.textContent = "কপি হয়েছে ✓";
+        btn.classList.add("copied");
+      } else {
+        // Last resort: select the code text so the user can press Ctrl+C themselves.
+        const range = document.createRange();
+        range.selectNodeContents(codeEl);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        btn.textContent = "নিজে সিলেক্ট করুন";
+      }
+      setTimeout(() => {
+        btn.textContent = "কপি";
+        btn.classList.remove("copied");
+      }, 1800);
+    });
+  }
+  if (removeId) {
+    removeAccount(Number(removeId));
+  }
+});
+
+addBtn.addEventListener("click", addAccount);
+secretInput.addEventListener("keydown", (e) => { if (e.key === "Enter") addAccount(); });
+labelInput.addEventListener("keydown", (e) => { if (e.key === "Enter") addAccount(); });
+
+const CIRC = 2 * Math.PI * 27; // ~169.6
+
+async function tick() {
+  for (const a of accounts) {
+    try {
+      const { code, remaining, step } = await totpNow(a.secret);
+      const card = accountsEl.querySelector(`.card[data-id="${a.id}"]`);
+      if (!card) continue;
+      card.querySelector(".code").textContent = code.slice(0, 3) + " " + code.slice(3);
+      card.querySelector(".dial-num").textContent = remaining;
+      const progress = remaining / step;
+      const offset = CIRC * (1 - progress);
+      const ring = card.querySelector(".dial-progress");
+      ring.style.strokeDasharray = CIRC;
+      ring.style.strokeDashoffset = offset;
+      ring.style.stroke = remaining <= 5 ? "var(--alert)" : "var(--brass)";
+    } catch (err) {
+      console.error("TOTP error for", a.label, err);
+    }
+  }
+}
+
+setInterval(tick, 1000);
+renderAccounts();
+</script>
+</body>
+</html>
